@@ -62,7 +62,7 @@
             await navigator.serviceWorker.ready;
             status.textContent = registration.waiting
                 ? "Actualización lista. Cerrá todas las ventanas de LucesC3 y volvé a abrirla."
-                : "LucesC3 · Lista para usar sin Internet";
+                : "LucesC3 v4 · Lista para usar sin Internet";
         } catch {
             status.textContent = "No se pudo guardar la app. Recargá con Internet.";
         }

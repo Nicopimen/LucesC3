@@ -303,7 +303,7 @@ function check(c) {
 
 async function read(c) {
     check(c);
-    const view = await c.state.readValue();
+    const view = await guarded(c, () => c.state.readValue());
     check(c);
     const data = JSON.parse(new TextDecoder().decode(view));
     if (
@@ -337,7 +337,19 @@ function packet(c, v) {
 
 function connectionUI() {
     const live = session?.ready;
-    $("connect").disabled = connecting;
+    const retrying = connecting && !!session?.attempt;
+    $("connect").disabled = connecting && !retrying;
+    $("off").disabled = connecting;
+    for (const section of all("main section")) section.inert = connecting;
+    if (retrying) {
+        $("connect").innerHTML = icon("ble") + "Cancelar";
+        $("status").classList.remove("online");
+        txt("status", "● Sin enlace");
+        const wait = session.delay ? " en " + session.delay + " s" : " en curso";
+        txt("info", "Reconexión " + session.attempt + wait +
+            " · Última lectura. Las salidas pueden seguir activas.");
+        return;
+    }
     $("connect").innerHTML =
         icon("ble") + (connecting ? "Vinculando…" : live ? "Desconectar" : "Conectar BLE");
     $("status").classList.toggle("online", !!live);
@@ -368,12 +380,27 @@ function resetUI() {
     txt("log", "");
 }
 
+// Cada intento usa su propia sesión. Una respuesta tardía de una conexión
+// anterior nunca puede confirmar una orden ni actualizar el panel actual.
+function release(c) {
+    clearInterval(c.interval);
+    clearTimeout(c.retryTimer);
+    clearTimeout(c.watchdog);
+    if (c.onLoss) c.device.removeEventListener("gattserverdisconnected", c.onLoss);
+    if (c.onPacket) c.state.removeEventListener("characteristicvaluechanged", c.onPacket);
+    c.ready = false;
+    try {
+        c.device?.gatt?.disconnect();
+    } catch (error) {
+        record(error.message);
+    }
+}
+
 function disconnect(c, message) {
     if (c !== session) return;
-    clearInterval(c.interval);
     session = null;
+    release(c);
     busy = pendingOff = connecting = false;
-    c.device?.gatt?.disconnect();
     resetUI();
     s = initial();
     render();
@@ -382,20 +409,108 @@ function disconnect(c, message) {
     record(message);
 }
 
-// Conexión y suscripción a notificaciones
+function retry(c, reason) {
+    if (c !== session) return;
+    const attempt = c.ready ? 1 : c.attempt + 1;
+    const seconds = Math.min(15, 2 ** Math.min(attempt - 1, 4));
+    const next = { device: c.device, attempt, ready: false, reading: false, failures: 0 };
+    session = next;
+    release(c);
+    connecting = true;
+    busy = pendingOff = false;
+    for (const el of all("[type=range]")) delete el.dataset.drag;
+    render();
+    next.delay = seconds;
+    connectionUI();
+    record(reason + " · Reintento " + attempt + " en " + seconds + " s");
+    next.retryTimer = setTimeout(() => openLink(next), seconds * 1000);
+}
+
+// También cubre operaciones que quedan pendientes sin emitir el evento de corte.
+async function guarded(c, operation) {
+    check(c);
+    if (!c.ready) return operation();
+    const timerId = setTimeout(() => retry(c, "BLE sin respuesta"), 12000);
+    c.watchdog = timerId;
+    try {
+        return await operation();
+    } finally {
+        clearTimeout(timerId);
+    }
+}
+
+async function openLink(c) {
+    if (session !== c) return;
+    c.delay = 0;
+    connectionUI();
+    c.watchdog = setTimeout(() => {
+        if (c.attempt) retry(c, "La placa no respondió");
+        else disconnect(c, "Tiempo de vinculación agotado. Volvé a conectar.");
+    }, c.attempt ? 15000 : 60000);
+
+    try {
+        const server = await c.device.gatt.connect();
+        if (session !== c) {
+            if (session?.device !== c.device) c.device.gatt.disconnect();
+            return;
+        }
+        c.onLoss = () => {
+            if (c.device.gatt.connected) return;
+            if (c.ready || c.attempt) retry(c, "Enlace BLE perdido");
+            else disconnect(c, "Vinculación interrumpida. Revisá el PIN y volvé a conectar.");
+        };
+        c.device.addEventListener("gattserverdisconnected", c.onLoss);
+        check(c);
+        const service = await server.getPrimaryService(uuid(0));
+        check(c);
+        c.write = await service.getCharacteristic(uuid(1));
+        check(c);
+        c.state = await service.getCharacteristic(uuid(2));
+        check(c);
+        if (!c.attempt) resetUI();
+        try {
+            await read(c);
+        } catch {
+            check(c);
+            await sleep(750);
+            await read(c);
+        }
+        check(c);
+        c.onPacket = (event) => packet(c, event.target.value);
+        c.state.addEventListener("characteristicvaluechanged", c.onPacket);
+        try {
+            await c.state.startNotifications();
+            c.notify = true;
+        } catch {
+            check(c);
+            record("Avisos no disponibles. Lectura periódica activa.");
+        }
+        check(c);
+        clearTimeout(c.watchdog);
+        c.ready = true;
+        connecting = false;
+        connectionUI();
+        if (c.attempt) notice("Conexión recuperada · Estado actualizado");
+        record(c.attempt ? "Reconectado a LucesC3" : "Conectado a LucesC3");
+        c.interval = setInterval(() => poll(c), 1000);
+    } catch (error) {
+        if (session !== c) return;
+        if (c.attempt) retry(c, error.message);
+        else disconnect(c, "No se pudo vincular. Revisá el PIN por USB. " + error.message);
+    }
+}
+
+// El selector del navegador se usa solo cuando el usuario inicia la conexión.
 $("connect").onclick = async () => {
-    if (session)
-        return disconnect(
-            session,
-            "Desconectado. Las salidas conservan su estado. Volviste a la demo.",
-        );
+    if (session) {
+        const action = session.ready ? "Desconectado." : "Reconexión cancelada.";
+        return disconnect(session, action + " Las salidas pueden seguir activas. Modo demo.");
+    }
     if (!window.isSecureContext || !navigator.bluetooth) {
         $("guide").hidden = false;
-        return notice(
-            "Web Bluetooth no disponible. Abrí la página por HTTPS en Chrome con Bluetooth habilitado.",
-        );
+        return notice("Web Bluetooth no disponible. Abrí la página por HTTPS en Chrome con Bluetooth habilitado.");
     }
-    const c = { ready: false, reading: false, failures: 0 };
+    const c = { ready: false, reading: false, failures: 0, attempt: 0 };
     session = c;
     connecting = true;
     connectionUI();
@@ -404,43 +519,24 @@ $("connect").onclick = async () => {
             filters: [{ name: "LucesC3" }, { services: [uuid(0)] }],
             optionalServices: [uuid(0)],
         });
-        c.device.addEventListener("gattserverdisconnected", () =>
-            disconnect(c, "Conexión perdida. Las salidas pueden seguir activas. Modo demo."),
-        );
-        const server = await c.device.gatt.connect();
-        const service = await server.getPrimaryService(uuid(0));
-        c.write = await service.getCharacteristic(uuid(1));
-        c.state = await service.getCharacteristic(uuid(2));
-        check(c);
-        resetUI();
-        try {
-            await read(c);
-        } catch {
-            await sleep(750);
-            await read(c);
-        }
-        c.state.addEventListener("characteristicvaluechanged", (e) => packet(c, e.target.value));
-        try {
-            await c.state.startNotifications();
-            c.notify = true;
-        } catch {
-            record("Avisos no disponibles. Lectura periódica activa.");
-        }
-        check(c);
-        c.ready = true;
-        connecting = false;
-        connectionUI();
-        record("Conectado a LucesC3");
-        c.interval = setInterval(() => poll(c), 1000);
-    } catch (e) {
-        disconnect(
-            c,
-            e.name === "NotFoundError"
-                ? "Sin dispositivo seleccionado. Modo demo."
-                : "No se pudo vincular. Revisá el PIN por USB y reintentá. " + e.message,
-        );
+    } catch (error) {
+        return disconnect(c, error.name === "NotFoundError"
+            ? "Sin dispositivo seleccionado. Modo demo."
+            : "No se pudo seleccionar la placa. " + error.message);
     }
+    return openLink(c);
 };
+
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !session) return;
+    if (session.delay) {
+        clearTimeout(session.retryTimer);
+        openLink(session);
+    } else if (session.ready) {
+        if (!session.device.gatt.connected) retry(session, "Enlace BLE perdido");
+        else poll(session);
+    }
+});
 
 async function poll(c) {
     if (!c?.ready || c !== session || busy || c.reading) return;
@@ -452,8 +548,7 @@ async function poll(c) {
     } catch (e) {
         if (c !== session) return;
         txt("info", "Lectura interrumpida · Estado sin actualizar");
-        if (++c.failures >= 3)
-            disconnect(c, "Sin lecturas. Las salidas pueden seguir activas. Modo demo.");
+        if (!c.device.gatt.connected || ++c.failures >= 3) retry(c, "Lectura BLE interrumpida");
     } finally {
         c.reading = false;
     }
@@ -482,7 +577,7 @@ async function send(cmd) {
             }
             check(c);
             const seq = s.seq;
-            await c.write.writeValueWithResponse(new TextEncoder().encode(cmd));
+            await guarded(c, () => c.write.writeValueWithResponse(new TextEncoder().encode(cmd)));
             for (let i = 0; i < 10; i++) {
                 await sleep(i ? 200 : 80);
                 await read(c);
@@ -507,6 +602,7 @@ async function send(cmd) {
         else txt("info", "LucesC3 · Orden confirmada · " + cmd + " · #" + s.seq);
         return true;
     } catch (e) {
+        if (c && c === session && !c.device.gatt.connected) retry(c, "Orden sin confirmar");
         if (c === session) {
             record(e.message);
             notice(e.message);
