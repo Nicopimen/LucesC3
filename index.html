@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="es-AR">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Luces C3 · Panel de control</title>
+        <link rel="stylesheet" href="./styles.css" />
+        <script src="./app.js" defer></script>
+    </head>
+    <body>
+        <!-- Conexión y navegación -->
+        <header>
+            <div class="group logo">
+                @sun Luces
+                <span>C3</span>
+            </div>
+            <div class="group">
+                <span id="status" class="pill">● Demo</span>
+                <button id="connect" class="primary">@ble Conectar BLE</button>
+            </div>
+        </header>
+        <main>
+            <div class="row title">
+                <div>
+                    <h1>Panel de control</h1>
+                    <p id="info">Datos simulados · Conectá tu ESP32-C3 para empezar.</p>
+                </div>
+                <button class="danger" id="off">@power Apagar todo</button>
+            </div>
+            <nav>
+                <button class="active">@grid Luces</button>
+                <button>@wave Audio</button>
+                <button>@chip Diagnóstico</button>
+            </nav>
+
+            <!-- Luces -->
+            <section class="grid">
+                <div id="lamps"></div>
+                <article>
+                    <div class="row">
+                        <h2>@rgb Iluminación RGB</h2>
+                        <button
+                            class="switch"
+                            id="rgbSwitch"
+                            aria-label="Encender o apagar RGB"
+                        ></button>
+                    </div>
+                    <div id="leds"></div>
+                    <div class="bar" id="modes">
+                        <button>Fijo</button>
+                        <button>Bandas</button>
+                        <button>Ritmo</button>
+                        <button>Onda</button>
+                    </div>
+                    <div class="row">
+                        <small>Brillo global</small>
+                        <b id="levelText"></b>
+                    </div>
+                    <input type="range" id="level" max="255" aria-label="Brillo RGB" />
+                    <div class="row">
+                        <small id="colorText">Color</small>
+                        <button class="plain" id="auto">Automático</button>
+                    </div>
+                    <div class="palette" id="palette">
+                        <input type="color" id="picker" aria-label="Color personalizado" />
+                    </div>
+                    <details>
+                        <summary>Probar una placa LED</summary>
+                        <div class="bar" id="plates"></div>
+                        <small>Enciende solo la placa elegida en rojo.</small>
+                    </details>
+                </article>
+                <article>
+                    <div class="row">
+                        <h2>@wave Monitor de audio</h2>
+                        <small id="mic"></small>
+                    </div>
+                    <p class="meter-title">Niveles LED por banda</p>
+                    <div id="meters"></div>
+                    <div class="metrics">
+                        <div>
+                            <small>RMS</small>
+                            <strong id="rms"></strong>
+                        </div>
+                        <div>
+                            <small>Dominante</small>
+                            <strong id="hz"></strong>
+                        </div>
+                        <div>
+                            <small>Puerta</small>
+                            <strong id="gate"></strong>
+                        </div>
+                    </div>
+                    <button id="toAudio" class="plain">@tune Ajustar audio →</button>
+                </article>
+            </section>
+
+            <!-- Audio y detector de ruido -->
+            <section class="grid" hidden>
+                <article>
+                    <h2>@wave Micrófono I²S</h2>
+                    <p id="sound"></p>
+                    <form data-cmd="sens">
+                        <label>
+                            Sensibilidad
+                            <input type="number" min=".1" max="5" step=".01" required />
+                        </label>
+                        <button>Aplicar</button>
+                    </form>
+                    <form data-cmd="umbral">
+                        <label>
+                            Umbral RMS
+                            <input type="number" min="0" max="1000000" required />
+                        </label>
+                        <button>Aplicar</button>
+                    </form>
+                    <div class="bar">
+                        <button id="filter"></button>
+                        <button data-send="calibrar">Calibrar 5 s</button>
+                    </div>
+                    <small>Pausá la música antes de calibrar.</small>
+                    <details>
+                        <summary>Canal y ganancias</summary>
+                        <div class="bar">
+                            <button data-send="canal l">Elegir L</button>
+                            <button data-send="canal r">Elegir R</button>
+                        </div>
+                        <form data-cmd="gain">
+                            <label>
+                                Banda
+                                <select>
+                                    <option value="0">Global</option>
+                                    <option>1</option>
+                                    <option>2</option>
+                                    <option>3</option>
+                                    <option>4</option>
+                                    <option>5</option>
+                                </select>
+                            </label>
+                            <label>
+                                Ganancia
+                                <input type="number" min="0" max="20" step=".01" required />
+                            </label>
+                            <button>Aplicar</button>
+                        </form>
+                        <small>El estado BLE no informa el canal ni las ganancias actuales.</small>
+                    </details>
+                </article>
+                <article>
+                    <h2>@tune Detector de ruido</h2>
+                    <p id="noise"></p>
+                    <button id="detect"></button>
+                    <form data-cmd="ruido umbral">
+                        <label>
+                            Umbral de evento (0 = automático)
+                            <input type="number" min="0" max="8388608" required />
+                        </label>
+                        <button>Aplicar</button>
+                    </form>
+                    <form data-cmd="ruido silencio">
+                        <label>
+                            Silencio previo (ms)
+                            <input type="number" min="200" max="60000" required />
+                        </label>
+                        <button>Aplicar</button>
+                    </form>
+                    <form data-cmd="ruido bloques">
+                        <label>
+                            Bloques de confirmación
+                            <input type="number" min="1" max="10" required />
+                        </label>
+                        <button>Aplicar</button>
+                    </form>
+                    <small>
+                        Estos tres ajustes se envían a la placa y no se incluyen en la lectura BLE.
+                    </small>
+                </article>
+            </section>
+
+            <!-- Diagnóstico y comandos BLE -->
+            <section class="grid" hidden>
+                <article>
+                    <h2>@chip ESP32-C3</h2>
+                    <p id="diag"></p>
+                    <form data-cmd="notify">
+                        <label>
+                            Intervalo de avisos (ms)
+                            <input type="number" min="0" max="60000" required />
+                        </label>
+                        <button>Aplicar</button>
+                    </form>
+                    <small>
+                        0 para recibir solo eventos o de 100 a 60000 ms. El panel también consulta
+                        el estado cada segundo.
+                    </small>
+                    <div class="bar">
+                        <button data-send="mic" id="monitor"></button>
+                        <button id="refresh">Actualizar</button>
+                    </div>
+                    <details>
+                        <summary>Estado completo de la última lectura</summary>
+                        <pre id="raw"></pre>
+                    </details>
+                </article>
+                <article>
+                    <h2>@ble Registro BLE</h2>
+                    <form id="terminal">
+                        <label>
+                            Comando manual
+                            <input
+                                maxlength="63"
+                                placeholder="ritmo 150"
+                                required
+                                autocomplete="off"
+                            />
+                        </label>
+                        <button>Enviar</button>
+                    </form>
+                    <small>
+                        La orden off apaga todas las salidas. Los mensajes de mic, triacs y ? se
+                        imprimen por USB.
+                    </small>
+                    <pre id="log"></pre>
+                </article>
+            </section>
+
+            <!-- Ayuda de conexión -->
+            <footer>
+                <div class="row">
+                    <span id="zero"></span>
+                    <button class="plain" id="help">Cómo conectar</button>
+                </div>
+                <div id="guide" hidden>
+                    Usá Chrome con Bluetooth activo y abrí la página por HTTPS. Para la primera
+                    vinculación, con la etapa de red desconectada, abrí el monitor USB a 115200
+                    baudios. Elegí LucesC3 e ingresá en el sistema el PIN de seis dígitos que
+                    aparece por USB. Cerrá otros clientes BLE. Si se interrumpe la lectura al
+                    emparejar, volvé a conectar. Desconectar conserva las salidas. El modo demo no
+                    envía órdenes.
+                </div>
+            </footer>
+        </main>
+        <div id="notice" role="status" hidden></div>
+        <!-- Plantilla compartida por los dos canales TRIAC -->
+        <template id="lampTemplate">
+            <article class="lamp" id="lamp{{canal}}">
+                <svg class="bulb" viewBox="0 0 120 150" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="metal{{canal}}">
+                            <stop stop-color="#171619" />
+                            <stop offset=".35" stop-color="#636064" />
+                            <stop offset=".53" stop-color="#383739" />
+                            <stop offset="1" stop-color="#121114" />
+                        </linearGradient>
+                        <radialGradient id="glass{{canal}}" cy=".64" r=".59">
+                            <stop stop-color="#fff2a6" stop-opacity=".83" />
+                            <stop offset=".52" stop-color="#ffa635" stop-opacity=".45" />
+                            <stop offset=".84" stop-color="#ff9426" stop-opacity=".14" />
+                            <stop offset="1" stop-color="#ffda97" stop-opacity=".58" />
+                        </radialGradient>
+                    </defs>
+                    <path stroke="#111" stroke-width="6" d="M60 0v20" />
+                    <g id="glassGroup{{canal}}">
+                        <path
+                            d="M43 43C43 65 20 65 20 94a40 40 0 0 0 80 0C100 65 77 65 77 43Z"
+                            fill="url(#glass{{canal}})"
+                            stroke="#ffd593"
+                        />
+                        <path
+                            d="M48 47l7 41m17-41-7 41"
+                            stroke="#ac784b"
+                            fill="none"
+                            stroke-width="2"
+                        />
+                        <path
+                            d="M55 88l-12 15 9-3 8 10 8-10 9 3-12-15"
+                            fill="none"
+                            stroke="#fffbd9"
+                            stroke-linejoin="round"
+                            stroke-width="3"
+                            class="filament"
+                        />
+                        <path
+                            d="M29 91q1-10 9-17"
+                            stroke="#fff9"
+                            stroke-width="4"
+                            stroke-linecap="round"
+                            fill="none"
+                        />
+                    </g>
+                    <rect x="40" y="15" width="40" height="33" rx="5" fill="url(#metal{{canal}})" />
+                    <path d="M40 29h40M40 35h40M40 41h40" stroke="#171718" stroke-width="2" />
+                </svg>
+                <div class="group">
+                    <h2>Canal {{canal}}</h2>
+                    <button
+                        class="switch"
+                        id="toggle{{canal}}"
+                        aria-label="Encender o apagar canal {{canal}}"
+                    ></button>
+                </div>
+                <small>TRIAC · OUT{{canal}}</small>
+                <div class="big" id="number{{canal}}"></div>
+                <input
+                    type="range"
+                    max="100"
+                    id="value{{canal}}"
+                    aria-label="Consigna directa canal {{canal}}"
+                />
+                <div class="bar" id="type{{canal}}">
+                    <button>Ángulo de fase</button>
+                    <button>Ráfaga</button>
+                </div>
+                <details>
+                    <summary>Disparo y rango de brillo</summary>
+                    <label>
+                        Tipo de disparo
+                        <select id="pulse{{canal}}">
+                            <option value="unico">Pulso único</option>
+                            <option value="tren">Tren de pulsos</option>
+                            <option value="continuo">Continuo</option>
+                        </select>
+                    </label>
+                    <form data-cmd="rango {{canal}}">
+                        <label>
+                            Mín. %
+                            <input type="number" min="1" max="99" required />
+                        </label>
+                        <label>
+                            Máx. %
+                            <input type="number" min="2" max="100" required />
+                        </label>
+                        <button>Definir</button>
+                    </form>
+                    <form data-cmd="brillo {{canal}}">
+                        <label>
+                            Brillo escalado (%)
+                            <input type="number" min="0" max="100" required />
+                        </label>
+                        <button>Aplicar</button>
+                    </form>
+                    <small>
+                        Aplica el rango en fase. El deslizador superior usa la consigna directa, sin
+                        escala. El porcentaje no mide potencia ni luminosidad.
+                    </small>
+                </details>
+            </article>
+        </template>
+    </body>
+</html>

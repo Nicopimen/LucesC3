@@ -1,0 +1,518 @@
+/* Tema y estructura general */
+* {
+    box-sizing: border-box;
+}
+:root {
+    color-scheme: dark;
+    --bg: #101115;
+    --panel: #1c1d23;
+    --line: #32333b;
+    --dim: #afb0bc;
+    --gold: #ffb660;
+    --mint: #60e4bc;
+}
+body {
+    margin: 0;
+    background: var(--bg);
+    font:
+        15px/1.45 system-ui,
+        sans-serif;
+    color: #faf9fc;
+}
+main,
+header {
+    width: min(1080px, 93%);
+    margin: auto;
+}
+header,
+.row,
+nav,
+.group,
+button,
+h2,
+.palette {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+header,
+.row {
+    justify-content: space-between;
+}
+header {
+    padding: 23px 0;
+    border-bottom: 1px solid var(--line);
+}
+.logo {
+    font-weight: 750;
+    font-size: 23px;
+    letter-spacing: -1px;
+}
+.logo svg {
+    width: 33px;
+    height: 33px;
+    color: var(--gold);
+}
+.logo span {
+    color: var(--gold);
+    margin-left: -6px;
+}
+svg {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+
+/* Botones y campos */
+button,
+select,
+input {
+    font: inherit;
+    color: inherit;
+    min-width: 0;
+}
+button,
+select,
+input:not([type="range"]) {
+    background: #2a2b33;
+    border: 1px solid #3a3b44;
+    border-radius: 11px;
+    padding: 10px 14px;
+}
+button {
+    cursor: pointer;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 14px;
+}
+button:hover {
+    filter: brightness(1.2);
+}
+button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.primary {
+    background: var(--gold);
+    border-color: transparent;
+    color: #21190f;
+}
+.pill {
+    font-size: 13px;
+    color: var(--gold);
+    border-radius: 30px;
+    background: #362a20;
+    padding: 6px 12px;
+}
+.online {
+    background: #17372f;
+    color: var(--mint);
+}
+
+/* Tipografía y navegación */
+h1 {
+    font-size: clamp(25px, 4vw, 33px);
+    letter-spacing: -1.2px;
+    margin: 0;
+}
+h2 {
+    font-size: 19px;
+    letter-spacing: -0.4px;
+    margin: 0;
+}
+p,
+small,
+.dim,
+label {
+    color: var(--dim);
+}
+p {
+    margin: 5px 0;
+}
+small {
+    font-size: 13px;
+}
+.title {
+    margin: 29px 0 18px;
+}
+.danger {
+    color: #ff978e;
+    background: #2b2024;
+    border-color: #523138;
+}
+nav {
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 20px;
+    gap: 24px;
+}
+nav button,
+.plain {
+    background: none;
+    border: none;
+    color: var(--dim);
+    padding: 13px 3px;
+}
+nav button {
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+}
+nav .active {
+    color: var(--gold);
+    border-color: currentColor;
+}
+
+/* Paneles y canales TRIAC */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+article {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 21px;
+    padding: 23px;
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+}
+#lamps {
+    display: contents;
+}
+.filament {
+    filter: drop-shadow(0 0 4px #fff);
+}
+.lamp {
+    background:
+        radial-gradient(
+            ellipse 190px 175px at calc(100% - 83px) 78px,
+            rgba(255, 154, 48, var(--glow)),
+            transparent
+        ),
+        var(--panel);
+}
+.bulb {
+    position: absolute;
+    right: 22px;
+    top: -1px;
+    width: 118px;
+    height: 145px;
+    pointer-events: none;
+}
+.switch {
+    width: 43px;
+    padding: 3px;
+    border: none;
+    border-radius: 40px;
+    background: #464750;
+    justify-content: flex-start;
+}
+.switch:before {
+    content: "";
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: white;
+}
+.switch.active {
+    background: var(--gold);
+    justify-content: flex-end;
+}
+.switch.active:before {
+    background: #332211;
+}
+.big {
+    font-size: 46px;
+    letter-spacing: -2px;
+    font-weight: 600;
+    margin: 13px 0 2px;
+    font-variant-numeric: tabular-nums;
+}
+.big span {
+    font-size: 23px;
+    color: var(--gold);
+    margin-left: 4px;
+}
+
+/* Deslizadores y selectores de modo */
+input[type="range"] {
+    cursor: pointer;
+    width: 100%;
+    height: 30px;
+    margin: 3px 0;
+    appearance: none;
+    background: transparent;
+    --c: var(--gold);
+}
+input[type="range"]::-webkit-slider-runnable-track {
+    height: 7px;
+    border-radius: 20px;
+    background: linear-gradient(to right, var(--c) var(--v), #3a3b43 var(--v));
+}
+input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 19px;
+    height: 19px;
+    background: #fff;
+    border-radius: 50%;
+    margin-top: -6px;
+    box-shadow: 0 1px 6px #0007;
+}
+input[type="range"]::-moz-range-track {
+    height: 7px;
+    border-radius: 20px;
+    background: linear-gradient(to right, var(--c) var(--v), #3a3b43 var(--v));
+}
+.bar {
+    display: flex;
+    background: #131419;
+    padding: 4px;
+    gap: 3px;
+    border-radius: 12px;
+    margin: 17px 0;
+}
+.bar button {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--dim);
+    padding: 8px 5px;
+}
+.bar .active {
+    background: #36363f;
+    color: white;
+    box-shadow: 0 2px 4px #0004;
+}
+.lamp .bar {
+    margin: 10px 0 0;
+    flex: 1;
+}
+.lamp .bar .active {
+    color: var(--gold);
+}
+
+/* Formularios */
+details {
+    margin-top: 14px;
+    border-top: 1px solid var(--line);
+    padding-top: 13px;
+}
+summary {
+    cursor: pointer;
+    color: var(--dim);
+    font-size: 14px;
+}
+label {
+    display: block;
+    font-size: 14px;
+    margin-top: 14px;
+}
+label input:not([type="range"]),
+label select {
+    display: block;
+    width: 100%;
+    margin: 6px 0;
+}
+form {
+    display: flex;
+    gap: 8px;
+    align-items: end;
+    flex-wrap: wrap;
+    margin: 12px 0;
+}
+form label {
+    flex: 1;
+    min-width: 72px;
+    margin: 0;
+}
+form label input,
+form label select {
+    margin-bottom: 0 !important;
+}
+
+/* Paleta RGB y placas LED */
+.palette {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin: 12px 0;
+}
+.palette button,
+#picker {
+    height: 31px;
+    width: 31px;
+    border-radius: 50%;
+    border: none;
+    padding: 0;
+    background: var(--color);
+    cursor: pointer;
+}
+.palette .active {
+    outline: 2px solid white;
+    outline-offset: 3px;
+}
+#picker {
+    background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+}
+#picker::-webkit-color-swatch {
+    border: 6px solid transparent;
+    border-radius: 50%;
+}
+#level {
+    --c: #ae92ff;
+}
+#leds {
+    display: flex;
+    gap: 7px;
+    margin: 23px 0 16px;
+}
+#leds i {
+    height: 13px;
+    border-radius: 4px;
+    flex: 1;
+    background: currentColor;
+    box-shadow: 0 0 16px currentColor;
+}
+
+/* Monitor de audio */
+#meters {
+    display: flex;
+    gap: 9px;
+    margin: 18px 0;
+    text-align: center;
+}
+.meter-title {
+    margin-top: 14px;
+}
+#detect {
+    margin-top: 12px;
+}
+#meters div {
+    flex: 1;
+    color: var(--dim);
+    font-size: 12px;
+}
+#meters i {
+    display: block;
+    height: 104px;
+    background:
+        repeating-linear-gradient(to top, transparent 0 5px, var(--panel) 5px 8px),
+        linear-gradient(to top, var(--mint) var(--v), #31343c var(--v));
+    border-radius: 4px;
+    margin-bottom: 6px;
+}
+.metrics {
+    display: flex;
+    gap: 14px;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+}
+.metrics div {
+    flex: 1;
+}
+strong {
+    display: block;
+    font-size: 19px;
+    margin-top: 3px;
+}
+
+/* Ayuda, avisos y diagnóstico */
+footer {
+    padding: 20px 0 45px;
+    color: var(--dim);
+    font-size: 13px;
+}
+#notice {
+    position: fixed;
+    bottom: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 94%;
+    border: 1px solid #685239;
+    background: #352a20;
+    padding: 13px 20px;
+    border-radius: 12px;
+    z-index: 5;
+    box-shadow: 0 4px 20px #0007;
+}
+pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--mint);
+    max-height: 390px;
+    overflow: auto;
+}
+[hidden] {
+    display: none !important;
+}
+
+/* Adaptación a pantallas pequeñas */
+@media (max-width: 730px) {
+    .grid {
+        grid-template-columns: 1fr;
+        gap: 13px;
+    }
+    article {
+        padding: 18px;
+    }
+    header {
+        padding: 16px 0;
+    }
+    .logo {
+        font-size: 19px;
+        gap: 7px;
+    }
+    .logo svg {
+        width: 26px;
+    }
+    .title {
+        flex-wrap: wrap;
+        margin-top: 18px;
+    }
+    nav {
+        gap: 10px;
+        justify-content: space-between;
+    }
+    nav button,
+    button {
+        font-size: 13px;
+        gap: 6px;
+    }
+    button {
+        padding: 10px;
+    }
+    .pill {
+        font-size: 11px;
+        padding: 5px 8px;
+    }
+    header .group {
+        gap: 6px;
+    }
+    .bulb {
+        right: 8px;
+    }
+    h2 {
+        font-size: 17px;
+    }
+    .metrics {
+        gap: 6px;
+    }
+    strong {
+        font-size: 16px;
+    }
+}
+@media (max-width: 400px) {
+    nav svg,
+    header button svg {
+        display: none;
+    }
+    .palette {
+        gap: 6px;
+    }
+    .palette button,
+    #picker {
+        width: 26px;
+        height: 26px;
+    }
+}
