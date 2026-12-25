@@ -179,15 +179,45 @@ function fields(cmd, ...values) {
     if (!f.dataset.dirty) values.forEach((v, i) => (f.elements[i].value = v));
 }
 
+// El firmware informa la consigna de fase en centésimas de porcentaje.
+// Invertimos EscalaFase para que el control muestre el brillo de usuario.
+function userLevel([mode, value, , min, max]) {
+    if (!value) return 0;
+    if (mode === "rafaga") return Math.round(value / 100);
+    const level = 1 + Math.round(((value - 100 * min) * 99) / (100 * (max - min)));
+    return Math.max(1, Math.min(100, level));
+}
+
+function triacCommand(channel, level, mode) {
+    return mode === "rafaga" ? `t ${channel} r ${level}` : `brillo ${channel} ${level}`;
+}
+
+let pendingColor = null;
+
+function previewColor(color) {
+    $("previewHex").style.setProperty("--sample", color);
+    txt("previewHex", color.toUpperCase());
+}
+
 function render() {
     for (const n of channels) {
         const [type, val, pulse, min, max] = s["t" + n];
-        if (val) last[n] = Math.round(val / 100);
+        const level = userLevel(s["t" + n]);
+        if (val) last[n] = level;
+        txt(
+            "output" + n,
+            type === "fase"
+                ? "Fase solicitada · " + (val / 100).toLocaleString("es-AR") + " %"
+                : "Ciclos activos · " + level + " %",
+        );
+        const form = document.querySelector('[data-cmd="brillo ' + n + '"]');
+        form.hidden = type !== "fase";
+        fields("brillo " + n, level);
         toggle("toggle" + n, val);
         const el = $("value" + n);
         if (!el.dataset.drag) {
-            slide(el, Math.round(val / 100));
-            number(n, val / 100);
+            slide(el, level);
+            number(n, level);
         }
         select("type" + n, type === "fase" ? 0 : 1);
         $("pulse" + n).value = pulse;
@@ -216,7 +246,11 @@ function render() {
                 ? "RGB apagado"
                 : chosen.toUpperCase(),
     );
-    $("picker").value = chosen;
+    // La lectura periódica no debe reemplazar una selección en curso.
+    if (pendingColor === null) {
+        $("picker").value = chosen;
+        previewColor(chosen);
+    }
     all("[data-color]").forEach((b) =>
         b.classList.toggle(
             "active",
@@ -321,6 +355,7 @@ function connectionUI() {
 }
 
 function resetUI() {
+    pendingColor = null;
     last = [0, 50, 50];
     chosen = "#ff982e";
     brightness = 150;
@@ -600,12 +635,12 @@ function slider(el, show, apply) {
 
 // Controles independientes de los TRIAC
 for (const n of channels) {
-    const triac = (value, type = s["t" + n][0][0]) => send("t " + n + " " + type + " " + value);
+    const triac = (value, mode = s["t" + n][0]) => send(triacCommand(n, value, mode));
     $("toggle" + n).onclick = () => triac(s["t" + n][1] ? 0 : last[n]);
     slider($("value" + n), (v) => number(n, v), triac);
-    [...$("type" + n).children].forEach(
-        (b, i) => (b.onclick = () => triac(Math.round(s["t" + n][1] / 100), i ? "r" : "f")),
-    );
+    [...$("type" + n).children].forEach((button, index) => {
+        button.onclick = () => triac(userLevel(s["t" + n]), index ? "rafaga" : "fase");
+    });
     $("pulse" + n).onchange = (e) => send("disparo " + n + " " + e.target.value);
 }
 
@@ -623,12 +658,29 @@ slider(
     (v) => effect(s.modo, v),
 );
 
-function changeColor(color) {
-    chosen = color;
-    send(musical.includes(s.modo) ? "color " + rgb(color).join(" ") : fixed(brightness));
+function chooseColor(color) {
+    pendingColor = color;
+    $("picker").value = color;
+    previewColor(color);
 }
+
+async function changeColor(color) {
+    chooseColor(color);
+    const components = rgb(color).join(" ");
+    const cmd = musical.includes(s.modo)
+        ? "color " + components
+        : "fijo " + components + " " + brightness;
+    if ((await send(cmd)) && pendingColor === color) {
+        pendingColor = null;
+        render();
+        notice((session ? "Color confirmado · " : "Demo · ") + color.toUpperCase());
+    }
+}
+
+// Los colores predefinidos conservan el envío con un toque.
 all("[data-color]").forEach((b) => (b.onclick = () => changeColor(b.dataset.color)));
-$("picker").onchange = (e) => changeColor(e.target.value);
+$("picker").oninput = $("picker").onchange = (event) => chooseColor(event.target.value);
+$("sendColor").onclick = () => changeColor($("picker").value);
 
 // Validación y envío de los formularios
 for (const f of all("form")) {
@@ -644,10 +696,32 @@ for (const f of all("form")) {
         const cmd = op ? [op, ...values.map(Number)].join(" ") : values[0].toLowerCase();
         if (!cmd || !/^[ -~]{1,63}$/.test(cmd)) return notice("Usá entre 1 y 63 caracteres ASCII.");
         if (!session && !op) return notice("La consola manual requiere una placa conectada.");
+        // El comando rango solo cambia los límites en el ESP32.
+        // Reaplicar el brillo únicamente si el canal sigue en fase y encendido.
+        const channel = op?.startsWith("rango ") ? Number(op.split(" ")[1]) : null;
+        const previous = channel ? s["t" + channel].slice() : null;
+        const connection = session;
         if (await send(cmd)) {
             delete f.dataset.dirty;
             f.reset();
             render();
+            if (
+                previous &&
+                previous[0] === "fase" &&
+                previous[1] &&
+                connection === session &&
+                !busy
+            ) {
+                const current = s["t" + channel];
+                if (
+                    current[0] === "fase" &&
+                    current[1] === previous[1] &&
+                    current[3] === +values[0] &&
+                    current[4] === +values[1]
+                ) {
+                    if (!(await send(triacCommand(channel, userLevel(previous), "fase")))) return;
+                }
+            }
             notice(session ? "Orden confirmada · " + cmd : "Simulación · " + cmd);
         }
     };

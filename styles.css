@@ -516,3 +516,23 @@ pre {
         height: 26px;
     }
 }
+
+/* Vista previa del color a enviar */
+.color-send {
+    margin: 14px 0;
+    flex-wrap: wrap;
+}
+#previewHex {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: monospace;
+}
+#previewHex::before {
+    content: "";
+    width: 24px;
+    height: 24px;
+    background: var(--sample);
+    border: 1px solid #ffffff55;
+    border-radius: 7px;
+}

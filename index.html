@@ -4,8 +4,8 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Luces C3 · Panel de control</title>
-        <link rel="stylesheet" href="./styles.css" />
-        <script src="./app.js" defer></script>
+        <link rel="stylesheet" href="./styles.css?v=2" />
+        <script src="./app.js?v=2" defer></script>
     </head>
     <body>
         <!-- Conexión y navegación -->
@@ -63,6 +63,10 @@
                     </div>
                     <div class="palette" id="palette">
                         <input type="color" id="picker" aria-label="Color personalizado" />
+                    </div>
+                    <div class="row color-send">
+                        <output id="previewHex" for="picker"></output>
+                        <button class="primary" id="sendColor">Enviar color</button>
                     </div>
                     <details>
                         <summary>Probar una placa LED</summary>
@@ -305,8 +309,9 @@
                     type="range"
                     max="100"
                     id="value{{canal}}"
-                    aria-label="Consigna directa canal {{canal}}"
+                    aria-label="Nivel del canal {{canal}}"
                 />
+                <small id="output{{canal}}"></small>
                 <div class="bar" id="type{{canal}}">
                     <button>Ángulo de fase</button>
                     <button>Ráfaga</button>
@@ -334,14 +339,15 @@
                     </form>
                     <form data-cmd="brillo {{canal}}">
                         <label>
-                            Brillo escalado (%)
+                            Brillo en fase (%)
                             <input type="number" min="0" max="100" required />
                         </label>
                         <button>Aplicar</button>
                     </form>
                     <small>
-                        Aplica el rango en fase. El deslizador superior usa la consigna directa, sin
-                        escala. El porcentaje no mide potencia ni luminosidad.
+                        El rango se aplica al brillo en fase. Al definirlo, se conserva el nivel
+                        elegido si el canal está encendido. En ráfaga se regula el porcentaje de
+                        ciclos activos.
                     </small>
                 </details>
             </article>
