@@ -3,9 +3,14 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#101115" />
+        <link rel="manifest" href="./manifest.webmanifest" />
+        <link rel="icon" href="./icon-192.png" />
+        <link rel="apple-touch-icon" href="./icon-192.png" />
+        <script src="./install.js?v=3" defer></script>
         <title>Luces C3 · Panel de control</title>
-        <link rel="stylesheet" href="./styles.css?v=2" />
-        <script src="./app.js?v=2" defer></script>
+        <link rel="stylesheet" href="./styles.css?v=3" />
+        <script src="./app.js?v=3" defer></script>
     </head>
     <body>
         <!-- Conexión y navegación -->
@@ -241,6 +246,10 @@
                     aparece por USB. Cerrá otros clientes BLE. Si se interrumpe la lectura al
                     emparejar, volvé a conectar. Desconectar conserva las salidas. El modo demo no
                     envía órdenes.
+                </div>
+                <div class="install-row">
+                    <span id="offlineStatus" role="status">LucesC3 · Web v3</span>
+                    <button id="installApp" hidden>Instalar LucesC3</button>
                 </div>
             </footer>
         </main>

@@ -1,0 +1,17 @@
+{
+    "id": "./",
+    "name": "LucesC3 · Control de luces",
+    "short_name": "LucesC3",
+    "description": "Control local de dos canales TRIAC, luces RGB y audio por Bluetooth LE.",
+    "lang": "es-AR",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "theme_color": "#101115",
+    "background_color": "#101115",
+    "icons": [
+        { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

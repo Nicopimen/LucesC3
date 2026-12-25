@@ -536,3 +536,26 @@ pre {
     border: 1px solid #ffffff55;
     border-radius: 7px;
 }
+
+/* Instalación y disponibilidad local */
+.install-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--line);
+    margin-top: 12px;
+    padding-top: 16px;
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+#installApp {
+    color: var(--gold);
+}
+
+@media (display-mode: standalone) {
+    #installApp {
+        display: none;
+    }
+}
