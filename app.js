@@ -67,6 +67,7 @@ for (const i of bands) {
 const musical = ["audio", "ritmo", "onda"],
     modes = ["fijo", ...musical];
 const initial = () => ({
+    nombre: "LucesC3-ABC123",
     seq: 0,
     res: "inicio",
     drop: 0,
@@ -199,7 +200,32 @@ function previewColor(color) {
     txt("previewHex", color.toUpperCase());
 }
 
+// El nombre leído por GATT tiene prioridad sobre el que recuerda el navegador.
+let savingName = false;
+
+function boardName() {
+    return s.nombre || session?.device?.name || "LucesC3";
+}
+
+function showBoard() {
+    const name = boardName();
+    const supported = typeof s.nombre === "string" && name.startsWith("LucesC3-");
+    txt("boardName", name);
+    txt("editName", supported ? "Editar nombre" : "Solo lectura");
+    $("boardEditor").inert = connecting || savingName;
+    $("nameForm").hidden = $("aliasHelp").hidden = $("factoryName").parentElement.hidden = !supported;
+    if (!$("nameForm").dataset.dirty) {
+        const alias = supported ? name.slice(8) : "";
+        if ($("alias").value !== alias) $("alias").value = alias;
+        txt("aliasCount", alias.length + " / 13");
+        txt("aliasStatus", !supported ? "La placa no informa el nombre. Se requiere firmware v13."
+            : session ? "Se guarda en la placa y se conserva al reiniciar."
+                      : "Modo demo. Los cambios son simulados.");
+    }
+}
+
 function render() {
+    showBoard();
     for (const n of channels) {
         const [type, val, pulse, min, max] = s["t" + n];
         const level = userLevel(s["t" + n]);
@@ -337,6 +363,7 @@ function packet(c, v) {
 
 function connectionUI() {
     const live = session?.ready;
+    showBoard();
     const retrying = connecting && !!session?.attempt;
     $("connect").disabled = connecting && !retrying;
     $("off").disabled = connecting;
@@ -353,11 +380,11 @@ function connectionUI() {
     $("connect").innerHTML =
         icon("ble") + (connecting ? "Vinculando…" : live ? "Desconectar" : "Conectar BLE");
     $("status").classList.toggle("online", !!live);
-    txt("status", live ? "● LucesC3" : "● Demo");
+    txt("status", live ? "● Conectada" : "● Demo");
     txt(
         "info",
         connecting
-            ? "Ingresá el PIN del monitor USB si el sistema lo solicita."
+            ? "Elegí la placa LucesC3 que querés controlar."
             : live
               ? "ESP32-C3 · " +
                 (session.notify ? "Avisos BLE y lectura activa" : "Lectura cada segundo") +
@@ -367,6 +394,7 @@ function connectionUI() {
 }
 
 function resetUI() {
+    $("boardEditor").open = false;
     pendingColor = null;
     last = [0, 50, 50];
     chosen = "#ff982e";
@@ -457,7 +485,7 @@ async function openLink(c) {
         c.onLoss = () => {
             if (c.device.gatt.connected) return;
             if (c.ready || c.attempt) retry(c, "Enlace BLE perdido");
-            else disconnect(c, "Vinculación interrumpida. Revisá el PIN y volvé a conectar.");
+            else disconnect(c, "Vinculación interrumpida. Revisá Bluetooth y volvé a conectar.");
         };
         c.device.addEventListener("gattserverdisconnected", c.onLoss);
         check(c);
@@ -491,12 +519,12 @@ async function openLink(c) {
         connecting = false;
         connectionUI();
         if (c.attempt) notice("Conexión recuperada · Estado actualizado");
-        record(c.attempt ? "Reconectado a LucesC3" : "Conectado a LucesC3");
+        record((c.attempt ? "Reconectado a " : "Conectado a ") + boardName());
         c.interval = setInterval(() => poll(c), 1000);
     } catch (error) {
         if (session !== c) return;
         if (c.attempt) retry(c, error.message);
-        else disconnect(c, "No se pudo vincular. Revisá el PIN por USB. " + error.message);
+        else disconnect(c, "No se pudo vincular. Revisá Bluetooth. " + error.message);
     }
 }
 
@@ -516,7 +544,7 @@ $("connect").onclick = async () => {
     connectionUI();
     try {
         c.device = await navigator.bluetooth.requestDevice({
-            filters: [{ name: "LucesC3" }, { services: [uuid(0)] }],
+            filters: [{ namePrefix: "LucesC3" }, { services: [uuid(0)] }],
             optionalServices: [uuid(0)],
         });
     } catch (error) {
@@ -589,6 +617,7 @@ async function send(cmd) {
             render();
         }
         record("← " + s.res + " · " + s.seq);
+        if (s.res === "memoria") throw Error("La placa no pudo guardar el nombre en memoria.");
         if (!["ok", "calibrando"].includes(s.res))
             throw Error(
                 s.res === "sin_sync"
@@ -627,6 +656,12 @@ function simulate(cmd) {
         t = s["t" + a];
     s.seq++;
     s.res = "ok";
+    if (op === "nombre") {
+        const alias = cmd.slice(7).trim();
+        if (alias.toLowerCase() === "reset") s.nombre = "LucesC3-ABC123";
+        else if (alias) s.nombre = "LucesC3-" + alias;
+        return;
+    }
     if (op === "off" || op === "fijo" || op === "placa" || musical.includes(op)) {
         s.placa = 0;
         s.modo = op;
@@ -778,8 +813,53 @@ all("[data-color]").forEach((b) => (b.onclick = () => changeColor(b.dataset.colo
 $("picker").oninput = $("picker").onchange = (event) => chooseColor(event.target.value);
 $("sendColor").onclick = () => changeColor($("picker").value);
 
+// Firmware v13. La orden completa ocupa como máximo 20 bytes ASCII.
+function aliasError(alias) {
+    if (!/^[a-zA-Z0-9 _-]{1,13}$/.test(alias))
+        return "Ingresá de 1 a 13 caracteres válidos para el alias.";
+    if (alias.toLowerCase() === "reset") return "Usá el botón de restauración para volver al nombre de fábrica.";
+    return "";
+}
+
+$("alias").oninput = () => {
+    $("nameForm").dataset.dirty = "1";
+    const alias = $("alias").value.trim();
+    txt("aliasCount", alias.length + " / 13");
+    txt("aliasStatus", aliasError(alias) || "Nombre nuevo · LucesC3-" + alias);
+};
+
+async function renameBoard(reset) {
+    const alias = reset ? "reset" : $("alias").value.trim();
+    const error = reset ? "" : aliasError(alias);
+    if (error) return notice(error);
+    if (reset && !window.confirm("¿Restaurar el nombre de fábrica de " + boardName() + "?")) return;
+    const current = session;
+    const editor = $("boardEditor");
+    savingName = true;
+    editor.inert = true;
+    try {
+        if (!await send("nombre " + alias) || current !== session) return;
+        const verified = reset ? /^LucesC3-[0-9A-F]{6}$/.test(s.nombre)
+                               : s.nombre === "LucesC3-" + alias;
+        if (!verified) return notice("Verificá el nombre informado por la placa.");
+        delete $("nameForm").dataset.dirty;
+        showBoard();
+        editor.open = false;
+        notice((session ? "Nombre guardado · " : "Demo · ") + s.nombre);
+    } finally {
+        savingName = false;
+        editor.inert = connecting;
+    }
+}
+
+$("nameForm").onsubmit = (event) => {
+    event.preventDefault();
+    return renameBoard(false);
+};
+$("factoryName").onclick = () => renameBoard(true);
+
 // Validación y envío de los formularios
-for (const f of all("form")) {
+for (const f of all("form:not(#nameForm)")) {
     f.oninput = () => (f.dataset.dirty = 1);
     f.onsubmit = async (event) => {
         event.preventDefault();
@@ -789,7 +869,12 @@ for (const f of all("form")) {
             return notice("El mínimo debe ser menor al máximo.");
         if (op === "notify" && +values[0] > 0 && +values[0] < 100)
             return notice("Usá 0 o al menos 100 ms.");
-        const cmd = op ? [op, ...values.map(Number)].join(" ") : values[0].toLowerCase();
+        let cmd = op ? [op, ...values.map(Number)].join(" ") : values[0].toLowerCase();
+        if (!op && /^nombre +/i.test(values[0])) {
+            const alias = values[0].slice(7).trim();
+            if (alias.toLowerCase() !== "reset" && aliasError(alias)) return notice(aliasError(alias));
+            cmd = "nombre " + alias;
+        }
         if (!cmd || !/^[ -~]{1,63}$/.test(cmd)) return notice("Usá entre 1 y 63 caracteres ASCII.");
         if (!session && !op) return notice("La consola manual requiere una placa conectada.");
         // El comando rango solo cambia los límites en el ESP32.

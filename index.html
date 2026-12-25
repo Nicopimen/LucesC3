@@ -7,10 +7,10 @@
         <link rel="manifest" href="./manifest.webmanifest" />
         <link rel="icon" href="./icon-192.png" />
         <link rel="apple-touch-icon" href="./icon-192.png" />
-        <script src="./install.js?v=4" defer></script>
+        <script src="./install.js?v=5" defer></script>
         <title>Luces C3 · Panel de control</title>
-        <link rel="stylesheet" href="./styles.css?v=4" />
-        <script src="./app.js?v=4" defer></script>
+        <link rel="stylesheet" href="./styles.css?v=5" />
+        <script src="./app.js?v=5" defer></script>
     </head>
     <body>
         <!-- Conexión y navegación -->
@@ -32,6 +32,33 @@
                 </div>
                 <button class="danger" id="off">@power Apagar todo</button>
             </div>
+            <!-- El firmware agrega el prefijo y guarda el alias en la placa. -->
+            <details id="boardEditor">
+                <summary>
+                    <span id="boardName"></span>
+                    <span id="editName">Editar nombre</span>
+                </summary>
+                <form id="nameForm">
+                    <label>
+                        Alias de la placa
+                        <span class="alias-box">
+                            <span>LucesC3-</span>
+                            <input id="alias" type="text" autocomplete="off" spellcheck="false"
+                                placeholder="Planta Baja" aria-describedby="aliasHelp" required />
+                        </span>
+                    </label>
+                    <button class="primary" id="saveAlias">Guardar nombre</button>
+                </form>
+                <small id="aliasHelp">
+                    De 1 a 13 caracteres. Usá letras sin tildes ni ñ, números, espacios,
+                    guiones o guiones bajos. La palabra «reset» está reservada.
+                </small>
+                <div class="row">
+                    <button class="plain" id="factoryName">Restaurar nombre de fábrica</button>
+                    <span id="aliasCount"></span>
+                </div>
+                <small id="aliasStatus" role="status"></small>
+            </details>
             <nav>
                 <button class="active">@grid Luces</button>
                 <button>@wave Audio</button>
@@ -240,15 +267,15 @@
                     <button class="plain" id="help">Cómo conectar</button>
                 </div>
                 <div id="guide" hidden>
-                    Usá Chrome con Bluetooth activo y abrí la página por HTTPS. Para la primera
-                    vinculación, con la etapa de red desconectada, abrí el monitor USB a 115200
-                    baudios. Elegí LucesC3 e ingresá en el sistema el PIN de seis dígitos que
-                    aparece por USB. Cerrá otros clientes BLE. Si se interrumpe la lectura al
-                    emparejar, volvé a conectar. Si se corta el enlace, la app intenta reconectar con la misma placa hasta que toques Cancelar. Desconectar conserva las salidas. El modo demo no
+                    Usá Chrome con Bluetooth activo y abrí la página por HTTPS. Elegí el dispositivo cuyo nombre empieza con LucesC3-.
+                    El firmware v13 permite cambiar el nombre sin PIN. Al renombrar, el nuevo
+                    anuncio se verá al desconectar y volver a escanear. El teléfono puede
+                    recordar el nombre anterior. El panel muestra el que informa la placa.
+                    Si se corta el enlace, la app intenta reconectar con la misma placa hasta que toques Cancelar. Desconectar conserva las salidas. El modo demo no
                     envía órdenes.
                 </div>
                 <div class="install-row">
-                    <span id="offlineStatus" role="status">LucesC3 · Web v4</span>
+                    <span id="offlineStatus" role="status">LucesC3 · Web v5</span>
                     <button id="installApp" hidden>Instalar LucesC3</button>
                 </div>
             </footer>

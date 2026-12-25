@@ -559,3 +559,55 @@ pre {
         display: none;
     }
 }
+
+/* Identificación de la placa y edición del alias */
+#boardEditor {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin: 0 0 10px;
+}
+#boardEditor summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+}
+#boardEditor summary::-webkit-details-marker {
+    display: none;
+}
+#boardName {
+    color: white;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+#editName, #aliasStatus {
+    color: var(--gold);
+}
+#boardEditor[open] #editName::after {
+    content: " ↑";
+}
+#nameForm label {
+    min-width: min(100%, 230px);
+}
+.alias-box {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    padding-left: 10px;
+    border-radius: 11px;
+    background: var(--bg);
+}
+#nameForm #alias {
+    margin: 0;
+    font-size: 16px;
+}
+#aliasCount {
+    color: var(--dim);
+    font-size: 13px;
+    white-space: nowrap;
+}

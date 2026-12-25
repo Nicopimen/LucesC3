@@ -4,12 +4,12 @@
 // El alcance y el nombre de caché aíslan esta app de otros proyectos en GitHub Pages.
 const root = self.registration.scope;
 const prefix = "luces-c3:" + root + ":";
-const cacheName = prefix + "v4";
+const cacheName = prefix + "v5";
 const resources = [
     "index.html",
-    "styles.css?v=4",
-    "app.js?v=4",
-    "install.js?v=4",
+    "styles.css?v=5",
+    "app.js?v=5",
+    "install.js?v=5",
     "manifest.webmanifest",
     "icon-192.png",
     "icon-512.png"
